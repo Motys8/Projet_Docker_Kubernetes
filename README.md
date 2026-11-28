@@ -94,24 +94,43 @@ docker build -t taskboard-web:1.0.0 ./app
 minikube image load taskboard-web:1.0.0
 ```
 
-### 4. Appliquer les manifestes Kubernetes
+### 4. Déployer TaskBoard avec Kustomize.
 
-```bash
-kubectl apply -f k8s/10-configmap.yaml
-kubectl apply -f k8s/20-db-service.yaml
-kubectl apply -f k8s/21-db-statefulset.yaml
-kubectl apply -f k8s/30-web-deployment.yaml
-kubectl apply -f k8s/31-web-service.yaml
+Depuis la racine du dépôt, appliquez en une seule commande les ressources
+listées dans `k8s/kustomization.yaml`. Le Secret `db-credentials` est préparé
+séparément à l’étape 2.
+
+```powershell
+kubectl --context minikube apply -k .\k8s\
 ```
 
-Vérifier l'état du cluster et ouvrir l'application :
+Attendez que le Deployment web soit prêt, puis vérifiez l’état des Pods,
+du volume PostgreSQL et des Services.
 
-```bash
-kubectl get pods,pvc,svc -n taskboard
-minikube service web -n taskboard
+```powershell
+kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+kubectl --context minikube -n taskboard get pods,pvc,svc
 ```
 
----
+Le Pod `db-0` et les deux Pods web doivent être `1/1 Running`. Le PVC
+`db-data-db-0` doit être `Bound`.
+
+Ouvrez le Service `web` dans le navigateur pour vérifier que la page
+TaskBoard s’affiche avec ses tâches.
+
+```powershell
+minikube -p minikube service web -n taskboard
+```
+
+### 5. Supprimer le déploiement
+
+Pour désinstaller complètement TaskBoard, supprimez le namespace.
+Cette commande supprime aussi le Secret et le PVC PostgreSQL.
+La suppression du PVC peut entraîner la perte des données.
+
+```powershell
+kubectl --context minikube delete namespace taskboard
+```
 
 ## Validation et captures d'écran
 
