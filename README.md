@@ -94,24 +94,43 @@ docker build -t taskboard-web:1.0.0 ./app
 minikube image load taskboard-web:1.0.0
 ```
 
-### 4. Appliquer les manifestes Kubernetes
+### 4. Déployer TaskBoard avec Kustomize.
 
-```bash
-kubectl apply -f k8s/10-configmap.yaml
-kubectl apply -f k8s/20-db-service.yaml
-kubectl apply -f k8s/21-db-statefulset.yaml
-kubectl apply -f k8s/30-web-deployment.yaml
-kubectl apply -f k8s/31-web-service.yaml
+Depuis la racine du dépôt, appliquez en une seule commande les ressources
+listées dans `k8s/kustomization.yaml`. Le Secret `db-credentials` est préparé
+séparément à l’étape 2.
+
+```powershell
+kubectl --context minikube apply -k .\k8s\
 ```
 
-Vérifier l'état du cluster et ouvrir l'application :
+Attendez que le Deployment web soit prêt, puis vérifiez l’état des Pods,
+du volume PostgreSQL et des Services.
 
-```bash
-kubectl get pods,pvc,svc -n taskboard
-minikube service web -n taskboard
+```powershell
+kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+kubectl --context minikube -n taskboard get pods,pvc,svc
 ```
 
----
+Le Pod `db-0` et les deux Pods web doivent être `1/1 Running`. Le PVC
+`db-data-db-0` doit être `Bound`.
+
+Ouvrez le Service `web` dans le navigateur pour vérifier que la page
+TaskBoard s’affiche avec ses tâches.
+
+```powershell
+minikube -p minikube service web -n taskboard
+```
+
+### 5. Supprimer le déploiement
+
+Pour désinstaller complètement TaskBoard, supprimez le namespace.
+Cette commande supprime aussi le Secret et le PVC PostgreSQL.
+La suppression du PVC peut entraîner la perte des données.
+
+```powershell
+kubectl --context minikube delete namespace taskboard
+```
 
 ## Validation et captures d'écran
 
@@ -121,9 +140,50 @@ minikube service web -n taskboard
 ### Interface TaskBoard (`v1.0.0`) avec affichage du Pod serveur
 ![Interface TaskBoard v1.0.0](docs/captures/02-taskboard-v1.0.0.png)
 
+### T4 — Persistance des tâches après recréation du Pod PostgreSQL
+
+1. Dans TaskBoard, créer trois tâches distinctes, puis rafraîchir la page
+   pour vérifier qu’elles sont enregistrées.
+2. Relever l’identifiant unique du Pod PostgreSQL avant sa suppression.
+
+   ```powershell
+   kubectl --context minikube -n taskboard get pod db-0 -o custom-columns=NAME:.metadata.name,UID:.metadata.uid
+   ```
+
+3. Supprimer le Pod pour simuler sa perte. Le StatefulSet recrée `db-0`
+   et utilise le volume PostgreSQL existant.
+
+   ```powershell
+   kubectl --context minikube -n taskboard delete pod db-0
+   ```
+
+4. Suivre la recréation du Pod pour attendre qu’il soit prêt.
+   Arrêter le suivi avec `Ctrl+C` dès que `db-0` affiche `1/1 Running`.
+
+   ```powershell
+   kubectl --context minikube -n taskboard get pods --field-selector metadata.name=db-0 --watch
+   ```
+
+5. Rejouer la commande de l’étape 2 pour vérifier que l’UID a changé,
+   puis rafraîchir TaskBoard. Le test réussit si les trois tâches sont
+   toujours visibles.
+
+
 ### Test T6 — Coupure PostgreSQL sans redémarrage des Pods web
 Lorsque `db` est ramené à `0` réplica, la `readinessProbe` (`/readyz`) fait passer les 2 Pods `web` en `0/1 Running` avec **`RESTARTS: 0`**. Dès le retour de `db-0`, ils repassent automatiquement en `1/1 Running`.
 ![Test T6 coupure PostgreSQL](docs/captures/03-test-t6-coupure-db.png)
+
+### T7 — Vérification du Service interne PostgreSQL
+
+Afficher le Service `db` pour vérifier que PostgreSQL est exposé via un
+Service interne à Kubernetes.
+
+```powershell
+kubectl --context minikube -n taskboard get service db
+```
+
+Résultat attendu : `TYPE` vaut `ClusterIP`, `EXTERNAL-IP` affiche `<none>`
+et `PORT(S)` affiche `5432/TCP`, sans NodePort.
 
 ### Test T9 — Mise à jour sans coupure (Rolling Update `1.0.0` → `1.1.0`) et Rollback
 ```bash
