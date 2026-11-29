@@ -140,6 +140,38 @@ kubectl --context minikube delete namespace taskboard
 ### Interface TaskBoard (`v1.0.0`) avec affichage du Pod serveur
 ![Interface TaskBoard v1.0.0](docs/captures/02-taskboard-v1.0.0.png)
 
+### Test T1 - Déploiement complet
+
+On part d'un namespace vide pour être dans les mêmes conditions qu'un cluster neuf :
+
+```powershell
+kubectl --context minikube delete namespace taskboard
+```
+
+Ensuite on refait les étapes 1 et 2 (namespace + Secret). L'image doit déjà être chargée dans Minikube (étape 3), on peut vérifier avec :
+
+```powershell
+minikube image ls | Select-String taskboard-web
+```
+
+Puis on déploie tout avec une seule commande :
+
+```powershell
+kubectl --context minikube apply -k .\k8s\
+kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+kubectl --context minikube -n taskboard get all,pvc
+```
+
+En moins de 2 minutes on doit avoir `db-0` et les 2 Pods `web` en `1/1 Running`, le PVC `db-data-db-0` en `Bound` et le Service `web` sur `80:30080/TCP`.
+
+### Test T2 - Accès depuis le navigateur
+
+```powershell
+minikube -p minikube service web -n taskboard
+```
+
+La page TaskBoard s'ouvre dans le navigateur avec les tâches de la base. Sous Windows on laisse ce terminal ouvert, c'est lui qui fait le lien entre le PC et le cluster.
+
 ### T4 — Persistance des tâches après recréation du Pod PostgreSQL
 
 1. Dans TaskBoard, créer trois tâches distinctes, puis rafraîchir la page
@@ -168,6 +200,23 @@ kubectl --context minikube delete namespace taskboard
    puis rafraîchir TaskBoard. Le test réussit si les trois tâches sont
    toujours visibles.
 
+
+### Test T5 - Auto-réparation
+
+On récupère le nom d'un des Pods web :
+
+```powershell
+kubectl --context minikube -n taskboard get pods -l tier=web
+```
+
+On le supprime (remplacer `NOM_DU_POD`) et on regarde ce qui se passe, en rafraîchissant la page TaskBoard en même temps :
+
+```powershell
+kubectl --context minikube -n taskboard delete pod NOM_DU_POD --wait=false
+kubectl --context minikube -n taskboard get pods -l tier=web --watch
+```
+
+Le Deployment recrée tout de suite un nouveau Pod pour revenir à 2 réplicas. Pendant ce temps le site marche toujours car l'autre Pod continue de répondre. L'ancien Pod reste un moment en `Terminating` puis disparaît (`Ctrl+C` pour arrêter le suivi).
 
 ### Test T6 — Coupure PostgreSQL sans redémarrage des Pods web
 Lorsque `db` est ramené à `0` réplica, la `readinessProbe` (`/readyz`) fait passer les 2 Pods `web` en `0/1 Running` avec **`RESTARTS: 0`**. Dès le retour de `db-0`, ils repassent automatiquement en `1/1 Running`.
