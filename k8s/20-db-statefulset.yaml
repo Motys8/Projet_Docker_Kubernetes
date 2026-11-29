@@ -43,6 +43,14 @@ spec:
           - name: db-init-sql
             mountPath: /docker-entrypoint-initdb.d
             readOnly: true
+          readinessProbe:
+            exec:
+              command:
+                - sh
+                - -c
+                - 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t 2'
+            periodSeconds: 5
+            timeoutSeconds: 3
       volumes:
         - name: db-init-sql
           configMap:
