@@ -69,6 +69,16 @@ minikube start
 kubectl apply -f k8s/00-namespace.yaml
 ```
 
+### Accès réseau à PostgreSQL
+
+Le déploiement inclut la NetworkPolicy `db-allow-web`. Dans le namespace
+`taskboard`, elle autorise les Pods web de TaskBoard à joindre PostgreSQL
+sur le port TCP `5432`.
+
+Le filtrage nécessite un plugin réseau compatible avec les NetworkPolicies,
+comme Calico. Le déploiement standard reste utilisable sur un profil Minikube
+sans ce support, mais la règle n’y filtre pas le trafic.
+
 ### 2. Créer le Secret PostgreSQL
 
 Chacun choisit son mot de passe pour son Minikube local. Le fichier `k8s/11-secret.example.yaml` sert de modèle avec la valeur fictive `A_REMPLACER`.

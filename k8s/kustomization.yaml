@@ -9,3 +9,4 @@ resources:
   - 21-db-service.yaml
   - 30-web-deployment.yaml
   - 31-web-service.yaml
+  - 22-db-networkpolicy.yaml
