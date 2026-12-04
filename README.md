@@ -245,9 +245,50 @@ Résultat attendu : `TYPE` vaut `ClusterIP`, `EXTERNAL-IP` affiche `<none>`
 et `PORT(S)` affiche `5432/TCP`, sans NodePort.
 
 ### Test T9 — Mise à jour sans coupure (Rolling Update `1.0.0` → `1.1.0`) et Rollback
-```bash
-kubectl set image deployment/web web=taskboard-web:1.1.0 -n taskboard
-kubectl rollout status deployment/web -n taskboard
-kubectl rollout undo deployment/web -n taskboard
+
+La version 1.1.0 a le même code que la 1.0.0, seule la page change (fond vert et `v1.1.0` dans le titre) pour bien voir la différence. La page est dans le tag `v1.1.0`, qui n'a pas de Dockerfile : on récupère juste la page pour construire l'image, puis on remet celle de la 1.0.0 pour ne pas la commit par erreur.
+
+```powershell
+git checkout v1.1.0 -- app/public/index.html
+docker build -t taskboard-web:1.1.0 ./app
+git checkout HEAD -- app/public/index.html
+minikube image load taskboard-web:1.1.0
 ```
+
+On vérifie que les deux versions sont bien dans Minikube :
+
+```powershell
+minikube image ls | Select-String taskboard-web
+```
+
+On ouvre la page (voir T2), elle est en 1.0.0 avec le fond bleu. Dans un autre terminal on peut suivre les Pods en direct :
+
+```powershell
+kubectl --context minikube -n taskboard get pods -l tier=web --watch
+```
+
+Puis on lance la mise à jour :
+
+```powershell
+kubectl --context minikube -n taskboard set image deployment/web web=taskboard-web:1.1.0
+kubectl --context minikube -n taskboard rollout status deployment/web
+```
+
+Les Pods sont remplacés un par un : un nouveau Pod en 1.1.0 démarre, et l'ancien n'est supprimé qu'une fois le nouveau prêt. Pendant ce temps la page continue de répondre. À la fin, après un `Ctrl + F5`, la page est verte avec `v1.1.0` dans le titre.
+
+On peut voir les versions gardées par Kubernetes :
+
+```powershell
+kubectl --context minikube -n taskboard rollout history deployment/web
+```
+
+Pour revenir à la version d'avant :
+
+```powershell
+kubectl --context minikube -n taskboard rollout undo deployment/web
+kubectl --context minikube -n taskboard rollout status deployment/web
+```
+
+La page redevient bleue, on est de retour en 1.0.0, sans coupure non plus. Si un ancien Pod passe quelques secondes en `Error` pendant sa suppression c'est normal, ça ne coupe pas le site.
+
 ![Test T9 Rolling Update](docs/captures/04-test-t9-rollout.png)
