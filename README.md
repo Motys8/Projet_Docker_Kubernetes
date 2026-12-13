@@ -244,6 +244,42 @@ kubectl --context minikube -n taskboard get service db
 Résultat attendu : `TYPE` vaut `ClusterIP`, `EXTERNAL-IP` affiche `<none>`
 et `PORT(S)` affiche `5432/TCP`, sans NodePort.
 
+
+### T8 — Vérification de l'absence de secrets dans le dépôt Git
+
+Rechercher les éventuelles informations sensibles dans les fichiers versionnés :
+
+```powershell
+git grep -n -i -E 'password|passwd|secret|mot de passe|token|api[_-]?key'
+```
+
+Vérifier que les fichiers susceptibles de contenir des secrets sont ignorés par Git :
+
+```powershell
+git check-ignore -v .env app/.env .env.local .env.production k8s/11-secret.yaml
+```
+
+Vérifier les fichiers sensibles potentiellement versionnés :
+
+```powershell
+git ls-files | Select-String -Pattern '(\.env|secret|password|credentials)'
+```
+
+Vérifier les anciens commits susceptibles de contenir des secrets :
+
+```powershell
+git log --all --oneline -G 'password|PASSWORD|Password|secret|SECRET|Secret|mot de passe|token|TOKEN|api[_-]?key'
+```
+
+**Résultats attendus :**
+
+- Aucun mot de passe réel en clair dans les fichiers analysés.
+- Les fichiers de configuration sensibles sont ignorés par Git.
+- Les fichiers `.env.example` et `11-secret.example.yaml` contiennent uniquement des valeurs fictives.
+- Les occurrences identifiées dans l'historique Git sont examinées manuellement.
+
+
+
 ### Test T9 — Mise à jour sans coupure (Rolling Update `1.0.0` → `1.1.0`) et Rollback
 
 La version 1.1.0 a le même code que la 1.0.0, seule la page change (fond vert et `v1.1.0` dans le titre) pour bien voir la différence. La page est dans le tag `v1.1.0`, qui n'a pas de Dockerfile : on récupère juste la page pour construire l'image, puis on remet celle de la 1.0.0 pour ne pas la commit par erreur.
