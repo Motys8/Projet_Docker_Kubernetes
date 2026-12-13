@@ -1,8 +1,11 @@
 # Dépendances Node.js
 node_modules/
 
-# Fichiers d'environnement locaux (secrets, etc.)
+# Fichiers d'environnement locaux et secrets
 .env
+.env.*
+!.env.example
+/k8s/11-secret.yaml
 
 # Logs et fichiers temporaires OS
 npm-debug.log*
