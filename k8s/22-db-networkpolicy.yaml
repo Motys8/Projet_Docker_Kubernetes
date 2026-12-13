@@ -3,6 +3,9 @@ kind: NetworkPolicy
 metadata:
   name: db-allow-web
   namespace: taskboard
+  labels:
+    app: taskboard
+    tier: db
 spec:
   podSelector:
     matchLabels:

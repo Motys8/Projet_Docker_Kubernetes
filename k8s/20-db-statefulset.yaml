@@ -3,6 +3,9 @@ kind: StatefulSet
 metadata:
   name: db
   namespace: taskboard
+  labels:
+    app: taskboard
+    tier: db
 spec:
   serviceName: db-headless
   replicas: 1
