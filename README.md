@@ -10,7 +10,6 @@ Au départ, l'application tourne « à la main » sur un seul serveur. Chaque mi
  
 Notre rôle, en tant qu'équipe DevOps, est de la **conteneuriser avec Docker** puis de la **déployer sur un cluster Kubernetes**. Le déploiement doit être reproductible, configurable, sécurisé et résilient : on clone le dépôt et on lance tout en quelques commandes.
  
-
 ## Membres du groupe
  
 - Hugo CHI
@@ -48,8 +47,10 @@ Application web de gestion de tâches (**TaskBoard**) développée en Node.js / 
 
 ## Lancement local (Docker Compose)
 
+**IMPORTANT : Ne pas oublier de démarer docker-desktop sur la machine, avant de commencer à exécuter les commandes** 
+
 ```bash
-docker compose up --build
+docker compose up -d --build
 ```
 
 L'application est accessible sur `http://localhost:3000`. Pour tout arrêter et nettoyer les volumes :
@@ -65,7 +66,7 @@ docker compose down -v
 ### 1. Démarrer Minikube et créer le namespace
 
 ```bash
-minikube start
+minikube start # Si minikube n'est pas démaré 
 kubectl apply -f k8s/00-namespace.yaml
 ```
 
@@ -83,10 +84,10 @@ sans ce support, mais la règle n’y filtre pas le trafic.
 
 Chacun choisit son mot de passe pour son Minikube local. Le fichier `k8s/11-secret.example.yaml` sert de modèle avec la valeur fictive `A_REMPLACER`.
 
-Enregistrer le mot de passe de développement dans un fichier texte hors du dépôt, sans retour à la ligne final. Remplacer `CHEMIN_VERS_LE_FICHIER` par le chemin de ce fichier. Avec `--from-file`, `kubectl` lit le contenu du fichier et le range sous la clé `DB_PASSWORD` (le mot de passe reste ainsi hors de l'historique de commandes) :
+Exécuter la commande à la racine du projet, vous pouvez choisir le mot de passe que vous souhaitez, le mot de passe dans la commande ci-dessous est un exemple
 
-```bash
-kubectl create secret generic db-credentials --namespace taskboard --from-file="DB_PASSWORD=CHEMIN_VERS_LE_FICHIER"
+``` bash
+kubectl create secret generic db-credentials -n taskboard --from-literal=DB_PASSWORD='MotDePasseDev123' 
 ```
 
 Vérifier que le Secret contient la bonne clé sans afficher sa valeur :
@@ -110,31 +111,42 @@ Depuis la racine du dépôt, appliquez en une seule commande les ressources
 listées dans `k8s/kustomization.yaml`. Le Secret `db-credentials` est préparé
 séparément à l’étape 2.
 
+**Sur Windows avec Powershell :**
 ```powershell
 kubectl --context minikube apply -k .\k8s\
 ```
 
-Attendez que le Deployment web soit prêt, puis vérifiez l’état des Pods,
+**Sur Linux (WSL) :**
+``` bash
+kubectl --context minikube apply -k ./k8s
+``` 
+
+Attendez que le Deployment db et web soient prêts, puis vérifiez l’état des Pods,
 du volume PostgreSQL et des Services.
 
 ```powershell
-kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+kubectl -n taskboard rollout status statefulset/db --timeout=180s
+kubectl -n taskboard rollout status deployment/web --timeout=180s
 kubectl --context minikube -n taskboard get pods,pvc,svc
 ```
 
 Le Pod `db-0` et les deux Pods web doivent être `1/1 Running`. Le PVC
 `db-data-db-0` doit être `Bound`.
 
-Ouvrez le Service `web` dans le navigateur pour vérifier que la page
+Avec la commande ci-dessous, ouvrez le Service `web` en cliquant sur le deuxième URL dans la liste des URL affichés (*généralement `http://127.0.0.1:<numero_de_port>`*) dans le navigateur pour vérifier que la page
 TaskBoard s’affiche avec ses tâches.
 
 ```powershell
 minikube -p minikube service web -n taskboard
 ```
 
+*Note : Si la page s'ouvre dans le terminal comme ci-dessous, faire `Q` et `y` pour dire oui, vous serez de retour dans la console de logs qui permet l'exécution du site il ne faut pas fermer, avant la fin du test. La page doit être visualisé dans un navigateur web*
+
+![Page web dans le terminal](docs/captures/05-page-web-terminal.png)
+
 ### 5. Supprimer le déploiement
 
-Pour désinstaller complètement TaskBoard, supprimez le namespace.
+Pour désinstaller complètement TaskBoard, quittez d'abord les logs avec `CTRL + C` puis supprimez le namespace.
 Cette commande supprime aussi le Secret et le PVC PostgreSQL.
 La suppression du PVC peut entraîner la perte des données.
 
@@ -160,19 +172,27 @@ kubectl --context minikube delete namespace taskboard
 
 Ensuite on refait les étapes 1 et 2 (namespace + Secret). L'image doit déjà être chargée dans Minikube (étape 3), on peut vérifier avec :
 
+**Sur Windows avec powershell :**
 ```powershell
 minikube image ls | Select-String taskboard-web
+```
+
+**Sur Linux (WSL) :**
+``` bash
+minikube image ls | grep taskboard-web
 ```
 
 Puis on déploie tout avec une seule commande :
 
 ```powershell
-kubectl --context minikube apply -k .\k8s\
-kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+kubectl --context minikube apply -k .\k8s\ # kubectl --context minikube apply -k ./k8s --> Pour Linux/WSL
+kubectl create secret generic db-credentials -n taskboard --from-literal=DB_PASSWORD='MotDePasseDev123' 
+kubectl -n taskboard rollout status statefulset/db --timeout=180s
+kubectl -n taskboard rollout status deployment/web --timeout=180s
 kubectl --context minikube -n taskboard get all,pvc
 ```
 
-En moins de 2 minutes on doit avoir `db-0` et les 2 Pods `web` en `1/1 Running`, le PVC `db-data-db-0` en `Bound` et le Service `web` sur `80:30080/TCP`.
+En moins de 3 minutes on doit avoir `db-0` et les 2 Pods `web` en `1/1 Running`, le PVC `db-data-db-0` en `Bound` et le Service `web` sur `80:30080/TCP`.
 
 ### Test T2 - Accès depuis le navigateur
 
@@ -181,6 +201,25 @@ minikube -p minikube service web -n taskboard
 ```
 
 La page TaskBoard s'ouvre dans le navigateur avec les tâches de la base. Sous Windows on laisse ce terminal ouvert, c'est lui qui fait le lien entre le PC et le cluster.
+
+### Test T3 — Écriture et lecture des tâches
+
+Depuis l'interface web ouverte à l'étape précédente (ou en ligne de commande avec `curl`), créer **3 tâches** distinctes :
+
+```bash
+# Récupérer l'URL exposée par Minikube (laisser le tunnel actif si nécessaire)
+URL=$(minikube service web -n taskboard --url)
+
+# Créer 3 tâches via l'API REST
+curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"title":"Tache T3 - 1"}'
+curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"title":"Tache T3 - 2"}'
+curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"title":"Tache T3 - 3"}'
+
+# Vérifier que les tâches sont bien enregistrées et renvoyées par l'API
+curl "$URL/api/tasks"
+```
+
+**Résultat attendu :** Après un rafraîchissement de la page dans le navigateur (`F5`) ou via la requête `GET /api/tasks`, les 3 nouvelles tâches apparaissent dans la liste[cite: 3].
 
 ### T4 — Persistance des tâches après recréation du Pod PostgreSQL
 
@@ -232,6 +271,8 @@ Le Deployment recrée tout de suite un nouveau Pod pour revenir à 2 réplicas. 
 Lorsque `db` est ramené à `0` réplica, la `readinessProbe` (`/readyz`) fait passer les 2 Pods `web` en `0/1 Running` avec **`RESTARTS: 0`**. Dès le retour de `db-0`, ils repassent automatiquement en `1/1 Running`.
 ![Test T6 coupure PostgreSQL](docs/captures/03-test-t6-coupure-db.png)
 
+*Note : Sur Linux/WSL remplacer la commande `Start-Sleep -Seconds 15` par `sleep 5`*
+
 ### T7 — Vérification du Service interne PostgreSQL
 
 Afficher le Service `db` pour vérifier que PostgreSQL est exposé via un
@@ -261,8 +302,14 @@ git check-ignore -v .env app/.env .env.local .env.production k8s/11-secret.yaml
 
 Vérifier les fichiers sensibles potentiellement versionnés :
 
+**Sur Windows avec powershell :**
 ```powershell
 git ls-files | Select-String -Pattern '(\.env|secret|password|credentials)'
+```
+
+**Sur Linux/WSL :**
+``` bash
+git ls-files | grep -iE '(\.env|secret|password|credentials)'
 ```
 
 Vérifier les anciens commits susceptibles de contenir des secrets :
@@ -294,7 +341,7 @@ minikube image load taskboard-web:1.1.0
 On vérifie que les deux versions sont bien dans Minikube :
 
 ```powershell
-minikube image ls | Select-String taskboard-web
+minikube image ls | Select-String taskboard-web # minikube image ls | grep taskboard-web --> Pour Linux/WSL
 ```
 
 On ouvre la page (voir T2), elle est en 1.0.0 avec le fond bleu. Dans un autre terminal on peut suivre les Pods en direct :
