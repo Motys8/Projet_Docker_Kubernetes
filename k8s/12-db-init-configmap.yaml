@@ -1,6 +1,7 @@
+# ConfigMap du script SQL d'initialisation de la base
 apiVersion: v1
 kind: ConfigMap
-metadata:
+metadata: # nom, namespace et labels de la ConfigMap
   name: db-init
   namespace: taskboard
   labels:

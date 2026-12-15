@@ -1,24 +1,25 @@
+# NetworkPolicy : seule l'application web peut joindre la base
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
-metadata:
+metadata: # nom, namespace et labels de la NetworkPolicy
   name: db-allow-web
   namespace: taskboard
   labels:
     app: taskboard
     tier: db
 spec:
-  podSelector:
+  podSelector: # Pods protégés (la base)
     matchLabels:
       app: taskboard
       tier: db
-  policyTypes:
+  policyTypes: # règle appliquée au trafic entrant
     - Ingress
-  ingress:
-    - from:
+  ingress: # trafic entrant autorisé
+    - from: # seulement depuis les Pods web
         - podSelector:
             matchLabels:
               app: taskboard
               tier: web
-      ports:
+      ports: # seulement sur le port 5432
         - protocol: TCP
           port: 5432 

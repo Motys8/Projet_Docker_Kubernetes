@@ -1,35 +1,36 @@
+# StatefulSet de la base PostgreSQL
 apiVersion: apps/v1
 kind: StatefulSet
-metadata:
+metadata: # nom, namespace et labels du StatefulSet
   name: db
   namespace: taskboard
   labels:
     app: taskboard
     tier: db
 spec:
-  serviceName: db-headless
-  replicas: 1
-  selector:
+  serviceName: db-headless # Service headless associé
+  replicas: 1 # une seule instance de la base
+  selector: # Pod géré par ce StatefulSet
     matchLabels:
       app: taskboard
       tier: db
-  template:
+  template: # modèle utilisé pour créer le Pod
     metadata:
       labels:
         app: taskboard
         tier: db
     spec:
       containers:
-        - name: postgres
-          image: postgres:16-alpine
-          resources:
+        - name: postgres # conteneur PostgreSQL
+          image: postgres:16-alpine # image et version utilisées
+          resources: # CPU et mémoire réservés (requests) et maximum (limits)
             requests:
               cpu: 100m
               memory: 128Mi
             limits:
               cpu: 500m
               memory: 256Mi
-          env:
+          env: # variables lues dans la ConfigMap web-config et le Secret db-credentials
           - name: POSTGRES_DB
             valueFrom:
               configMapKeyRef:
@@ -46,14 +47,14 @@ spec:
                 name: db-credentials
                 key: DB_PASSWORD
           - name: PGDATA
-            value: /var/lib/postgresql/data/pgdata
-          volumeMounts:
+            value: /var/lib/postgresql/data/pgdata # dossier des données dans le volume
+          volumeMounts: # volumes montés dans le conteneur
           - name: db-data
             mountPath: /var/lib/postgresql/data
           - name: db-init-sql
             mountPath: /docker-entrypoint-initdb.d
             readOnly: true
-          readinessProbe:
+          readinessProbe: # vérifie que la base accepte les connexions
             exec:
               command:
                 - sh
@@ -61,11 +62,11 @@ spec:
                 - 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t 2'
             periodSeconds: 5
             timeoutSeconds: 3
-      volumes:
+      volumes: # volume du script d'initialisation (ConfigMap db-init)
         - name: db-init-sql
           configMap:
             name: db-init
-  volumeClaimTemplates:
+  volumeClaimTemplates: # disque persistant de la base (1 Go)
   - metadata:
       name: db-data
     spec:
@@ -74,19 +75,20 @@ spec:
         requests:
           storage: 1Gi
 ---
+# Service headless de la base (utilisé par le StatefulSet)
 apiVersion: v1
 kind: Service
-metadata:
+metadata: # nom, namespace et labels du Service
   name: db-headless
   namespace: taskboard
   labels:
     app: taskboard
     tier: db
 spec:
-  clusterIP: None
-  selector:
+  clusterIP: None # Service headless (pas d'adresse IP)
+  selector: # Pod vers lequel le trafic est envoyé
     app: taskboard
     tier: db
-  ports:
+  ports: # port PostgreSQL
     - port: 5432
       targetPort: 5432

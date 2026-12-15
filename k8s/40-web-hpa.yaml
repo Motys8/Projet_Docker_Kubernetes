@@ -1,19 +1,20 @@
+# HorizontalPodAutoscaler de l'application web (bonus)
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
-metadata:
+metadata: # nom, namespace et labels du HPA
   name: web
   namespace: taskboard
   labels:
     app: taskboard
     tier: web
 spec:
-  scaleTargetRef:
+  scaleTargetRef: # Deployment piloté par le HPA
     apiVersion: apps/v1
     kind: Deployment
     name: web
-  minReplicas: 2
-  maxReplicas: 4
-  metrics:
+  minReplicas: 2 # nombre minimum de Pods
+  maxReplicas: 4 # nombre maximum de Pods
+  metrics: # ajoute des Pods quand le CPU dépasse 70 %
     - type: Resource
       resource:
         name: cpu

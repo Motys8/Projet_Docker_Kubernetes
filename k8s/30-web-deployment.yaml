@@ -1,57 +1,58 @@
-﻿apiVersion: apps/v1
+﻿# Deployment de l'application web
+apiVersion: apps/v1
 kind: Deployment
-metadata:
+metadata: # nom, namespace et labels du Deployment
   name: web
   namespace: taskboard
   labels:
     app: taskboard
     tier: web
 spec:
-  replicas: 2
-  selector:
+  replicas: 2 # nombre de Pods web
+  selector: # Pods gérés par ce Deployment
     matchLabels:
       app: taskboard
       tier: web
-  template:
+  template: # modèle utilisé pour créer les Pods
     metadata:
       labels:
         app: taskboard
         tier: web
     spec:
       containers:
-        - name: web
-          image: taskboard-web:1.0.0
-          imagePullPolicy: IfNotPresent
+        - name: web # conteneur de l'application
+          image: taskboard-web:1.0.0 # image et version utilisées
+          imagePullPolicy: IfNotPresent # utilise l'image déjà chargée dans Minikube
           ports:
-            - containerPort: 3000
-          envFrom:
+            - containerPort: 3000 # port de l'application
+          envFrom: # variables lues dans la ConfigMap web-config
             - configMapRef:
                 name: web-config
-          env:
+          env: # mot de passe lu dans le Secret db-credentials
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: db-credentials
                   key: DB_PASSWORD
-          livenessProbe:
+          livenessProbe: # vérifie que l'application tourne
             httpGet:
               path: /healthz
               port: 3000
             initialDelaySeconds: 10
             periodSeconds: 10
-          readinessProbe:
+          readinessProbe: # vérifie que l'application est prête (base joignable)
             httpGet:
               path: /readyz
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 5
-          resources:
+          resources: # CPU et mémoire réservés (requests) et maximum (limits)
             requests:
               cpu: 100m
               memory: 128Mi
             limits:
               cpu: 500m
               memory: 256Mi
-          securityContext:
+          securityContext: # sécurité : pas d'utilisateur root
             runAsNonRoot: true
             allowPrivilegeEscalation: false

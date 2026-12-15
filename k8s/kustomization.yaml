@@ -1,7 +1,8 @@
+# Liste des manifestes appliqués avec kubectl apply -k k8s/
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind : Kustomization
 
-resources:
+resources: # fichiers appliqués (le modèle de Secret n'y est pas)
   - 00-namespace.yaml
   - 10-configmap.yaml
   - 12-db-init-configmap.yaml
