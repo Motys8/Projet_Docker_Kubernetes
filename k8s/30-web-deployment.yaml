@@ -1,58 +1,71 @@
-﻿# Deployment de l'application web
+﻿# Deployment web
 apiVersion: apps/v1
 kind: Deployment
-metadata: # nom, namespace et labels du Deployment
+# Métadonnées
+metadata:
   name: web
   namespace: taskboard
   labels:
     app: taskboard
     tier: web
 spec:
-  replicas: 2 # nombre de Pods web
-  selector: # Pods gérés par ce Deployment
+  # Nombre de Pods
+  replicas: 2
+  # Sélection des Pods
+  selector:
     matchLabels:
       app: taskboard
       tier: web
-  template: # modèle utilisé pour créer les Pods
+  # Modèle de Pod
+  template:
     metadata:
       labels:
         app: taskboard
         tier: web
     spec:
       containers:
-        - name: web # conteneur de l'application
-          image: taskboard-web:1.0.0 # image et version utilisées
-          imagePullPolicy: IfNotPresent # utilise l'image déjà chargée dans Minikube
+        # Conteneur web
+        - name: web
+          # Image
+          image: taskboard-web:1.0.0
+          imagePullPolicy: IfNotPresent
+          # Port
           ports:
-            - containerPort: 3000 # port de l'application
-          envFrom: # variables lues dans la ConfigMap web-config
+            - containerPort: 3000
+          # Configuration (ConfigMap)
+          envFrom:
             - configMapRef:
                 name: web-config
-          env: # mot de passe lu dans le Secret db-credentials
+          # Mot de passe (Secret)
+          env:
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: db-credentials
                   key: DB_PASSWORD
-          livenessProbe: # vérifie que l'application tourne
+          # Sonde de vie
+          livenessProbe:
             httpGet:
               path: /healthz
               port: 3000
             initialDelaySeconds: 10
             periodSeconds: 10
-          readinessProbe: # vérifie que l'application est prête (base joignable)
+          # Sonde de disponibilité
+          readinessProbe:
             httpGet:
               path: /readyz
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 5
-          resources: # CPU et mémoire réservés (requests) et maximum (limits)
+          # Ressources
+          resources:
             requests:
               cpu: 100m
               memory: 128Mi
             limits:
               cpu: 500m
               memory: 256Mi
-          securityContext: # sécurité : pas d'utilisateur root
+          # Sécurité
+          securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false

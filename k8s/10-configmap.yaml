@@ -1,12 +1,14 @@
-# ConfigMap de l'application web (paramètres non secrets)
+# ConfigMap web-config
 apiVersion: v1
 kind: ConfigMap
-metadata: # nom, namespace et labels de la ConfigMap
+# Métadonnées
+metadata:
   name: web-config
   namespace: taskboard
   labels:
     app: taskboard
-data: # paramètres de connexion à la base et port de l'application
+# Paramètres de l'application
+data:
   DB_HOST: "db"
   DB_PORT: "5432"
   DB_NAME: "taskboard"

@@ -1,7 +1,8 @@
-# Namespace du projet
+# Namespace
 apiVersion: v1
 kind: Namespace
-metadata: # nom et labels du namespace
+# Métadonnées
+metadata:
   name: taskboard
   labels:
     app: taskboard

@@ -1,17 +1,21 @@
-# Service interne de la base
+# Service db
 apiVersion: v1
 kind: Service
-metadata: # nom, namespace et labels du Service
+# Métadonnées
+metadata:
   name: db
   namespace: taskboard
   labels:
     app: taskboard
     tier: db
 spec:
-  type: ClusterIP # accessible seulement dans le cluster
-  selector: # Pod vers lequel le trafic est envoyé
+  # Type de Service
+  type: ClusterIP
+  # Sélection des Pods
+  selector:
     app: taskboard
     tier: db
+  # Ports
   ports:
-    - port: 5432 # port du Service dans le cluster
-      targetPort: 5432 # port du conteneur PostgreSQL
+    - port: 5432
+      targetPort: 5432

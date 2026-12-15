@@ -1,14 +1,15 @@
-# ConfigMap du script SQL d'initialisation de la base
+# ConfigMap db-init
 apiVersion: v1
 kind: ConfigMap
-metadata: # nom, namespace et labels de la ConfigMap
+# Métadonnées
+metadata:
   name: db-init
   namespace: taskboard
   labels:
     app: taskboard
     tier: db
 
-# Script destiné au premier démarrage de PostgreSQL.
+# Script SQL d'initialisation
 data:
   init.sql: |
     CREATE TABLE IF NOT EXISTS taches (
