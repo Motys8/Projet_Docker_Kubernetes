@@ -47,7 +47,16 @@ Application web de gestion de tâches (**TaskBoard**) développée en Node.js / 
 
 ## Lancement local (Docker Compose)
 
-**IMPORTANT : Ne pas oublier de démarer docker-desktop sur la machine, avant de commencer à exécuter les commandes** 
+Démarrez Docker Desktop. Depuis la racine du dépôt, si le fichier `.env` est absent,
+copiez le modèle avec PowerShell.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Cette commande crée la configuration locale utilisée par Docker Compose.
+Ouvrez `.env` et choisissez une valeur locale pour `DB_PASSWORD`. Le fichier
+`.env` est ignoré par Git.
 
 ```bash
 docker compose up -d --build
@@ -65,9 +74,14 @@ docker compose down -v
 
 ### 1. Démarrer Minikube et créer le namespace
 
-```bash
-minikube start # Si minikube n'est pas démaré 
-kubectl apply -f k8s/00-namespace.yaml
+# Démarre le profil Minikube utilisé dans ce guide.
+```powershell
+minikube start -p minikube
+```
+
+# Crée le namespace qui accueillera le Secret et TaskBoard.
+```powershell
+kubectl --context minikube apply -f k8s/00-namespace.yaml
 ```
 
 ### Accès réseau à PostgreSQL
@@ -87,13 +101,13 @@ Chacun choisit son mot de passe pour son Minikube local. Le fichier `k8s/11-secr
 Exécuter la commande à la racine du projet, vous pouvez choisir le mot de passe que vous souhaitez, le mot de passe dans la commande ci-dessous est un exemple
 
 ``` bash
-kubectl create secret generic db-credentials -n taskboard --from-literal=DB_PASSWORD='MotDePasseDev123' 
+kubectl --context minikube -n taskboard create secret generic db-credentials --from-literal=DB_PASSWORD='A_REMPLACER'
 ```
 
 Vérifier que le Secret contient la bonne clé sans afficher sa valeur :
 
 ```bash
-kubectl describe secret db-credentials --namespace taskboard
+kubectl --context minikube -n taskboard describe secret db-credentials
 ```
 
 Le Secret est de type `Opaque`. La section `Data` affiche `DB_PASSWORD` et sa taille en octets.
@@ -102,7 +116,7 @@ Le Secret est de type `Opaque`. La section `Data` affiche `DB_PASSWORD` et sa ta
 
 ```bash
 docker build -t taskboard-web:1.0.0 ./app
-minikube image load taskboard-web:1.0.0
+minikube -p minikube image load taskboard-web:1.0.0
 ```
 
 ### 4. Déployer TaskBoard avec Kustomize.
@@ -125,8 +139,13 @@ Attendez que le Deployment db et web soient prêts, puis vérifiez l’état des
 du volume PostgreSQL et des Services.
 
 ```powershell
-kubectl -n taskboard rollout status statefulset/db --timeout=180s
-kubectl -n taskboard rollout status deployment/web --timeout=180s
+# Attend que PostgreSQL soit prêt sur Minikube.
+kubectl --context minikube -n taskboard rollout status statefulset/db --timeout=120s
+
+# Attend que le déploiement web soit prêt sur le même cluster.
+kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+
+# Affiche l’état des Pods, du volume PostgreSQL et des Services.
 kubectl --context minikube -n taskboard get pods,pvc,svc
 ```
 
@@ -185,14 +204,18 @@ minikube image ls | grep taskboard-web
 Puis on déploie tout avec une seule commande :
 
 ```powershell
-kubectl --context minikube apply -k .\k8s\ # kubectl --context minikube apply -k ./k8s --> Pour Linux/WSL
-kubectl create secret generic db-credentials -n taskboard --from-literal=DB_PASSWORD='MotDePasseDev123' 
-kubectl -n taskboard rollout status statefulset/db --timeout=180s
-kubectl -n taskboard rollout status deployment/web --timeout=180s
-kubectl --context minikube -n taskboard get all,pvc
+# Déploie les ressources Kustomize et marque le début du chronométrage.
+kubectl --context minikube apply -k ./k8s
+
+# Attend que PostgreSQL et le déploiement web soient prêts.
+kubectl --context minikube -n taskboard rollout status statefulset/db --timeout=120s
+kubectl --context minikube -n taskboard rollout status deployment/web --timeout=120s
+
+# Confirme que les trois Pods sont prêts, que le PVC est Bound et que le Service web est exposé.
+kubectl --context minikube -n taskboard get pods,pvc,svc
 ```
 
-En moins de 3 minutes on doit avoir `db-0` et les 2 Pods `web` en `1/1 Running`, le PVC `db-data-db-0` en `Bound` et le Service `web` sur `80:30080/TCP`.
+En moins de 2 minutes on doit avoir `db-0` et les 2 Pods `web` en `1/1 Running`, le PVC `db-data-db-0` en `Bound` et le Service `web` sur `80:30080/TCP`.
 
 ### Test T2 - Accès depuis le navigateur
 
@@ -211,15 +234,15 @@ Depuis l'interface web ouverte à l'étape précédente (ou en ligne de commande
 URL=$(minikube service web -n taskboard --url)
 
 # Créer 3 tâches via l'API REST
-curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"title":"Tache T3 - 1"}'
-curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"title":"Tache T3 - 2"}'
-curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"title":"Tache T3 - 3"}'
+curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"titre":"Tache T3 - 1"}'
+curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"titre":"Tache T3 - 2"}'
+curl -X POST "$URL/api/tasks" -H "Content-Type: application/json" -d '{"titre":"Tache T3 - 3"}'
 
 # Vérifier que les tâches sont bien enregistrées et renvoyées par l'API
 curl "$URL/api/tasks"
 ```
 
-**Résultat attendu :** Après un rafraîchissement de la page dans le navigateur (`F5`) ou via la requête `GET /api/tasks`, les 3 nouvelles tâches apparaissent dans la liste[cite: 3].
+**Résultat attendu :** Après un rafraîchissement de la page dans le navigateur (`F5`) ou via la requête `GET /api/tasks`, les 3 nouvelles tâches apparaissent dans la liste
 
 ### T4 — Persistance des tâches après recréation du Pod PostgreSQL
 
