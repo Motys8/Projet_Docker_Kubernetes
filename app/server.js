@@ -6,16 +6,39 @@ const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Connexion à la base via les variables d'environnement (Contrat d'interface)
+const requiredEnv = [
+  'DB_HOST',
+  'DB_PORT',
+  'DB_NAME',
+  'DB_USER',
+  'DB_PASSWORD',
+  'APP_PORT',
+];
+
+const missingEnv = requiredEnv.filter((name) => !process.env[name]);
+if (missingEnv.length > 0) {
+  console.error(`Variables d’environnement manquantes : ${missingEnv.join(', ')}`);
+  process.exit(1);
+}
+
+function readPort(name) {
+  const port = Number(process.env[name]);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    console.error(`Port invalide : ${name}`);
+    process.exit(1);
+  }
+  return port;
+}
+
 const pool = new Pool({
-  host: process.env.DB_HOST || 'localhost',
-  port: process.env.DB_PORT || 5432,
-  database: process.env.DB_NAME || 'taskboard',
-  user: process.env.DB_USER || 'taskboard',
+  host: process.env.DB_HOST,
+  port: readPort('DB_PORT'),
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
 });
 
-const PORT = process.env.APP_PORT || 3000;
+const PORT = readPort('APP_PORT');
 
 // APP-4 : Route healthz (sans interroger la base)
 app.get('/healthz', (req, res) => {
@@ -92,7 +115,10 @@ app.delete('/api/tasks/:id', async (req, res) => {
 
 // BONUS APP-6 : Route pour récupérer le nom du Pod
 app.get('/api/hostname', (req, res) => {
-  res.json({ hostname: process.env.HOSTNAME || 'localhost-dev' });
+  res.json({
+    hostname: process.env.HOSTNAME || 'localhost-dev',
+    version: process.env.APP_VERSION || require('./package.json').version,
+  });
 });
 
 app.listen(PORT, () => {
