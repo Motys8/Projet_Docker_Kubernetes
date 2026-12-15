@@ -50,8 +50,14 @@ Application web de gestion de tâches (**TaskBoard**) développée en Node.js / 
 Démarrez Docker Desktop. Depuis la racine du dépôt, si le fichier `.env` est absent,
 copiez le modèle avec PowerShell.
 
+**Sur Windows avec PowerShell**
 ```powershell
 Copy-Item .env.example .env
+```
+
+**Sur Linux/WSL**
+``` bash
+cp .env.example .env
 ```
 
 Cette commande crée la configuration locale utilisée par Docker Compose.
@@ -205,7 +211,10 @@ Puis on déploie tout avec une seule commande :
 
 ```powershell
 # Déploie les ressources Kustomize et marque le début du chronométrage.
-kubectl --context minikube apply -k ./k8s
+kubectl --context minikube apply -k .\k8s\ # kubectl --context minikube apply -k ./k8s -> Sur Linux/WSL
+
+# Création du secret PostgreSQL
+kubectl --context minikube -n taskboard create secret generic db-credentials --from-literal=DB_PASSWORD='A_REMPLACER'
 
 # Attend que PostgreSQL et le déploiement web soient prêts.
 kubectl --context minikube -n taskboard rollout status statefulset/db --timeout=120s
@@ -294,7 +303,7 @@ Le Deployment recrée tout de suite un nouveau Pod pour revenir à 2 réplicas. 
 Lorsque `db` est ramené à `0` réplica, la `readinessProbe` (`/readyz`) fait passer les 2 Pods `web` en `0/1 Running` avec **`RESTARTS: 0`**. Dès le retour de `db-0`, ils repassent automatiquement en `1/1 Running`.
 ![Test T6 coupure PostgreSQL](docs/captures/03-test-t6-coupure-db.png)
 
-*Note : Sur Linux/WSL remplacer la commande `Start-Sleep -Seconds 15` par `sleep 5`*
+*Note : Sur Linux/WSL remplacer la commande `Start-Sleep -Seconds 15` par `sleep 15`*
 
 ### T7 — Vérification du Service interne PostgreSQL
 
@@ -313,7 +322,13 @@ et `PORT(S)` affiche `5432/TCP`, sans NodePort.
 
 Rechercher les éventuelles informations sensibles dans les fichiers versionnés :
 
+**Sur Windows avec powershell :**
 ```powershell
+git ls-files | Select-String -Pattern 'password|passwd|secret|mot de passe|token|api[_-]?key'
+```
+
+**Sur Linux/WSL**
+```bash
 git grep -n -i -E 'password|passwd|secret|mot de passe|token|api[_-]?key'
 ```
 
