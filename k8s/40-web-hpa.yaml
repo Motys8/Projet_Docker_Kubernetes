@@ -1,5 +1,7 @@
+# HorizontalPodAutoscaler web (bonus)
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
+# Métadonnées
 metadata:
   name: web
   namespace: taskboard
@@ -7,12 +9,16 @@ metadata:
     app: taskboard
     tier: web
 spec:
+  # Deployment ciblé
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
     name: web
+  # Nombre minimum de Pods
   minReplicas: 2
+  # Nombre maximum de Pods
   maxReplicas: 4
+  # Seuil CPU
   metrics:
     - type: Resource
       resource:

@@ -1,5 +1,7 @@
+# Service db
 apiVersion: v1
 kind: Service
+# Métadonnées
 metadata:
   name: db
   namespace: taskboard
@@ -7,10 +9,13 @@ metadata:
     app: taskboard
     tier: db
 spec:
+  # Type de Service
   type: ClusterIP
+  # Sélection des Pods
   selector:
     app: taskboard
     tier: db
+  # Ports
   ports:
     - port: 5432
       targetPort: 5432

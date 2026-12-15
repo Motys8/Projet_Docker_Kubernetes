@@ -1,5 +1,7 @@
-﻿apiVersion: apps/v1
+﻿# Deployment web
+apiVersion: apps/v1
 kind: Deployment
+# Métadonnées
 metadata:
   name: web
   namespace: taskboard
@@ -7,11 +9,14 @@ metadata:
     app: taskboard
     tier: web
 spec:
+  # Nombre de Pods
   replicas: 2
+  # Sélection des Pods
   selector:
     matchLabels:
       app: taskboard
       tier: web
+  # Modèle de Pod
   template:
     metadata:
       labels:
@@ -19,32 +24,40 @@ spec:
         tier: web
     spec:
       containers:
+        # Conteneur web
         - name: web
+          # Image
           image: taskboard-web:1.0.0
           imagePullPolicy: IfNotPresent
+          # Port
           ports:
             - containerPort: 3000
+          # Configuration (ConfigMap)
           envFrom:
             - configMapRef:
                 name: web-config
+          # Mot de passe (Secret)
           env:
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: db-credentials
                   key: DB_PASSWORD
+          # Sonde de vie
           livenessProbe:
             httpGet:
               path: /healthz
               port: 3000
             initialDelaySeconds: 10
             periodSeconds: 10
+          # Sonde de disponibilité
           readinessProbe:
             httpGet:
               path: /readyz
               port: 3000
             initialDelaySeconds: 5
             periodSeconds: 5
+          # Ressources
           resources:
             requests:
               cpu: 100m
@@ -52,6 +65,7 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
+          # Sécurité
           securityContext:
             runAsNonRoot: true
             allowPrivilegeEscalation: false

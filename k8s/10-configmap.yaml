@@ -1,5 +1,7 @@
+# ConfigMap web-config
 apiVersion: v1
 kind: ConfigMap
+# Métadonnées
 metadata:
   name: web-config
   namespace: taskboard

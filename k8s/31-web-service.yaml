@@ -1,5 +1,7 @@
-﻿apiVersion: v1
+﻿# Service web
+apiVersion: v1
 kind: Service
+# Métadonnées
 metadata:
   name: web
   namespace: taskboard
@@ -7,10 +9,13 @@ metadata:
     app: taskboard
     tier: web
 spec:
+  # Type de Service
   type: NodePort
+  # Sélection des Pods
   selector:
     app: taskboard
     tier: web
+  # Ports
   ports:
     - port: 80
       targetPort: 3000
