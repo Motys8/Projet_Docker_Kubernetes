@@ -1,5 +1,7 @@
+# ConfigMap db-init
 apiVersion: v1
 kind: ConfigMap
+# Métadonnées
 metadata:
   name: db-init
   namespace: taskboard
@@ -7,7 +9,7 @@ metadata:
     app: taskboard
     tier: db
 
-# Script destiné au premier démarrage de PostgreSQL.
+# Script SQL d'initialisation
 data:
   init.sql: |
     CREATE TABLE IF NOT EXISTS taches (

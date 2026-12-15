@@ -1,4 +1,8 @@
+# Namespace
 apiVersion: v1
 kind: Namespace
+# Métadonnées
 metadata:
   name: taskboard
+  labels:
+    app: taskboard

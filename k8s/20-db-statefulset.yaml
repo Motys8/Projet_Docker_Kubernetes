@@ -1,5 +1,7 @@
+# StatefulSet de la base PostgreSQL
 apiVersion: apps/v1
 kind: StatefulSet
+# Métadonnées
 metadata:
   name: db
   namespace: taskboard
@@ -7,12 +9,16 @@ metadata:
     app: taskboard
     tier: db
 spec:
+  # Service associé
   serviceName: db-headless
+  # Nombre de Pods
   replicas: 1
+  # Sélection des Pods
   selector:
     matchLabels:
       app: taskboard
       tier: db
+  # Modèle de Pod
   template:
     metadata:
       labels:
@@ -20,8 +26,11 @@ spec:
         tier: db
     spec:
       containers:
+        # Conteneur PostgreSQL
         - name: postgres
+          # Image
           image: postgres:16-alpine
+          # Ressources
           resources:
             requests:
               cpu: 100m
@@ -29,6 +38,7 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
+          # Variables d'environnement
           env:
           - name: POSTGRES_DB
             valueFrom:
@@ -47,12 +57,14 @@ spec:
                 key: DB_PASSWORD
           - name: PGDATA
             value: /var/lib/postgresql/data/pgdata
+          # Volumes montés
           volumeMounts:
           - name: db-data
             mountPath: /var/lib/postgresql/data
           - name: db-init-sql
             mountPath: /docker-entrypoint-initdb.d
             readOnly: true
+          # Sonde de disponibilité
           readinessProbe:
             exec:
               command:
@@ -61,10 +73,12 @@ spec:
                 - 'pg_isready -h 127.0.0.1 -p 5432 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -t 2'
             periodSeconds: 5
             timeoutSeconds: 3
+      # Volume du script d'initialisation
       volumes:
         - name: db-init-sql
           configMap:
             name: db-init
+  # Stockage persistant
   volumeClaimTemplates:
   - metadata:
       name: db-data
@@ -74,8 +88,10 @@ spec:
         requests:
           storage: 1Gi
 ---
+# Service headless de la base
 apiVersion: v1
 kind: Service
+# Métadonnées
 metadata:
   name: db-headless
   namespace: taskboard
@@ -83,10 +99,13 @@ metadata:
     app: taskboard
     tier: db
 spec:
+  # Service sans adresse IP
   clusterIP: None
+  # Sélection des Pods
   selector:
     app: taskboard
     tier: db
+  # Port
   ports:
     - port: 5432
       targetPort: 5432

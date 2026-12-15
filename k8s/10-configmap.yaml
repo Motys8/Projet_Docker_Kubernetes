@@ -1,8 +1,13 @@
+# ConfigMap web-config
 apiVersion: v1
 kind: ConfigMap
+# Métadonnées
 metadata:
   name: web-config
   namespace: taskboard
+  labels:
+    app: taskboard
+# Paramètres de l'application
 data:
   DB_HOST: "db"
   DB_PORT: "5432"

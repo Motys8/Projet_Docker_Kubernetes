@@ -1,5 +1,7 @@
+# NetworkPolicy de la base
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
+# Métadonnées
 metadata:
   name: db-allow-web
   namespace: taskboard
@@ -7,18 +9,23 @@ metadata:
     app: taskboard
     tier: db
 spec:
+  # Pods protégés
   podSelector:
     matchLabels:
       app: taskboard
       tier: db
+  # Type de trafic
   policyTypes:
     - Ingress
+  # Règles d'entrée
   ingress:
+    # Pods autorisés
     - from:
         - podSelector:
             matchLabels:
               app: taskboard
               tier: web
+      # Port autorisé
       ports:
         - protocol: TCP
           port: 5432 
